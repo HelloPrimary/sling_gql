@@ -1,3 +1,7 @@
+## 1.2.3
+
+ - Update a dependency to the latest release.
+
 ## 1.2.2
 
  - **FIX**(sling_gql): repair pubspec metadata after repository move. ([9965e67a](https://github.com/helloprimary/sling_gql/commit/9965e67a9476989e2f5b9dc958a77ef12644adf3))

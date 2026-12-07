@@ -1,3 +1,7 @@
+## 1.3.3
+
+ - **FIX**(sling_gql): refetchQueries marks the named fields' cached entries stale. ([394dea12](https://github.com/helloprimary/sling_gql/commit/394dea1207d23e10b774bb930b674ad08c056865))
+
 ## 1.3.2
 
  - **FIX**(sling_gql): repair pubspec metadata after repository move. ([9965e67a](https://github.com/helloprimary/sling_gql/commit/9965e67a9476989e2f5b9dc958a77ef12644adf3))
