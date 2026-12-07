@@ -179,4 +179,68 @@ void main() {
       reason: 'a failed mutation must not trigger refetchQueries',
     );
   });
+
+  test('refetchQueries: a cached entry no live scope reads is stale for the '
+      'next scope that reads it within maxAge', () async {
+    var meCalls = 0;
+    var userCalls = 0;
+    final client = SlingClient<Query>(
+      endpoint: testEndpoint,
+      rootFactory: Query.root,
+      maxAge: const Duration(minutes: 1),
+      httpClient: MockClient((req) async {
+        final body = jsonDecode(req.body) as Map<String, Object?>;
+        final query = body['query'] as String;
+        if (query.startsWith('mutation')) {
+          return http.Response(
+            jsonEncode({
+              'data': {
+                'rename_x': {'__typename': 'User', 'id': '1', 'name': 'Grace'},
+              },
+            }),
+            200,
+          );
+        }
+        final data = <String, Object?>{};
+        if (query.contains('me {')) {
+          meCalls++;
+          data['me'] = {'__typename': 'User', 'id': '1', 'name': 'Ada'};
+        }
+        final user = RegExp(r'(user(?:_\w+)?): user').firstMatch(query);
+        if (user != null) {
+          userCalls++;
+          data[user.group(1)!] = {
+            '__typename': 'User',
+            'id': 'a',
+            'name': 'Bob',
+          };
+        }
+        return http.Response(jsonEncode({'data': data}), 200);
+      }),
+    );
+
+    final closed = client.createScope(onChanged: () {});
+    closed.run((q) => [q.me.name, q.user(id: 'a')?.name]);
+    await closed.whenSettled;
+    closed.dispose();
+    expect((meCalls, userCalls), (1, 1));
+
+    await client.mutateWith(
+      Mutation.root,
+      (m) => m.rename(id: '1', name: 'Grace')?.name,
+      refetchQueries: ['user'],
+    );
+
+    final reopened = client.createScope(onChanged: () {});
+    reopened.run((q) => [q.me.name, q.user(id: 'a')?.name]);
+    await reopened.whenSettled;
+
+    expect(userCalls, 2, reason: 'the cached `user(id:)` entry was stale');
+    expect(meCalls, 2, reason: 'sent with it: the stale run refetches whole');
+
+    final meOnly = client.createScope(onChanged: () {});
+    meOnly.run((q) => q.me.name);
+    await meOnly.whenSettled;
+    expect(meCalls, 2, reason: '`me` is not named, so it stays fresh');
+  });
 }

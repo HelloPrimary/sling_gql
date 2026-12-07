@@ -832,6 +832,8 @@ class _BypassCache implements Cache {
   @override
   DateTime? fetchedAt(String depKey) => _inner.fetchedAt(depKey);
   @override
+  void markStale(Iterable<String> depKeys) => _inner.markStale(depKeys);
+  @override
   Set<String> evict(String key) => _inner.evict(key);
   @override
   Set<String> gc({Iterable<String> retain = const []}) =>
@@ -2724,7 +2726,9 @@ class SlingClient<Q extends Accessor> {
   /// — not aliases, so arguments and aliasing do not matter) to refetch once
   /// the mutation has succeeded and written its response: every live
   /// [QueryScope] whose last run selected a child with that field name is
-  /// [QueryScope.refetch]ed. This is the simple alternative to a write policy
+  /// [QueryScope.refetch]ed, and the cached entries of those fields count as
+  /// stale for `maxAge` (the ones no live scope reads are refetched by the
+  /// next scope to read them). This is the simple alternative to a write policy
   /// (see `guides/mutations` § refetchQueries) for the common "a list needs a
   /// new/removed row" case. Refetches are fire-and-forget — the returned
   /// future completes once the mutation itself lands, not once the refetches
@@ -2918,6 +2922,11 @@ class SlingClient<Q extends Accessor> {
 
       if (refetchQueries != null && refetchQueries.isNotEmpty) {
         final names = refetchQueries.toSet();
+        const root = 'ROOT_QUERY';
+        cache.markStale([
+          for (final alias in cache.entity(root)?.keys ?? const <String>[])
+            if (names.any((n) => _caches(alias, n))) depKey(root, alias),
+        ]);
         for (final s in _scopes.toList()) {
           if (s.root.children.any((c) => names.contains(c.field))) {
             s.refetch(); // fire-and-forget; errors surface on the scope
@@ -2933,6 +2942,15 @@ class SlingClient<Q extends Accessor> {
       return value;
     });
   }
+
+  static final _argsHash = RegExp(r'^[0-9a-z]{8,14}$');
+
+  /// True when the `ROOT_QUERY` [alias] caches [field]: the field itself,
+  /// or the field followed by its arguments' hash.
+  static bool _caches(String alias, String field) =>
+      alias == field ||
+      (alias.startsWith('${field}_') &&
+          _argsHash.hasMatch(alias.substring(field.length + 1)));
 
   /// The payload lives on in the entities it referenced; the root fields
   /// would only pin them in memory.
