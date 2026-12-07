@@ -228,6 +228,11 @@ abstract class Cache {
   /// [elementDepKey] / [lengthDepKey] answers for the field holding the list.
   DateTime? fetchedAt(String depKey);
 
+  /// Drops the [fetchedAt] stamp of [depKeys]: they count as stale for
+  /// `maxAge` until a response writes them again.
+  @internal
+  void markStale(Iterable<String> depKeys);
+
   /// Removes an entity and every reference to it (list elements are dropped,
   /// object fields become missing so they are re-fetched on next read).
   Set<String> evict(String key);
@@ -737,6 +742,10 @@ class NormalizedCache implements Cache {
     _emit(touched);
     return touched;
   }
+
+  @override
+  void markStale(Iterable<String> depKeys) =>
+      depKeys.forEach(_fetchedAt.remove);
 
   @override
   DateTime? fetchedAt(String depKey) {

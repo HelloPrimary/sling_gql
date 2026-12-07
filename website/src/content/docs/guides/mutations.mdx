@@ -381,6 +381,11 @@ selected a `launches` field, however it was paginated or filtered. After the mut
 response has been written and every scope notified as usual, each matching scope is
 [`refetch()`](/sling_gql/guides/loading-and-errors/#querystate)ed.
 
+Cached entries of those fields that no live scope reads (a closed screen's list) are
+marked stale: the next scope to read one within [`maxAge`](/sling_gql/guides/fetch-policies/)
+shows it and refetches it in the background, instead of serving it as fresh. Without a
+`maxAge`, cached data never expires and they are left as they are.
+
 The refetches are **fire-and-forget**: `mutateWith`/`mutate` resolves as soon as the
 mutation itself lands, it does not wait for the refetches too. Their errors surface the
 normal way, on the affected scopes' `state.error` — not on the mutation's `catch`/`state.error`.
